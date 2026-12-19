@@ -7,6 +7,27 @@ import { prepareImage, safeUrl } from '../lib/media';
 const MAX = 50 * 1024 * 1024;
 const blank = () => ({ title: '', category: 'Interior', type: '', location: '', year: String(new Date().getFullYear()), description: '', cover_url: '', gallery_urls: [], video_url: '', animation_url: '', published: false });
 
+const blankSettings = () => ({
+  id: 'main',
+  media_type: 'image',
+  media_url: '',
+  animation_css: '',
+  kicker_uz: '', kicker_ru: '', kicker_en: '',
+  title_uz: '', title_ru: '', title_en: '',
+  lead_uz: '', lead_ru: '', lead_en: '',
+  cta_uz: '', cta_ru: '', cta_en: '',
+  quote_uz: '', quote_ru: '', quote_en: '',
+  services_uz: [], services_ru: [], services_en: [],
+  contact_title_uz: '', contact_title_ru: '', contact_title_en: '',
+  contact_text_uz: '', contact_text_ru: '', contact_text_en: '',
+  contact_email: '', contact_phone: '', contact_telegram: '', contact_instagram: '',
+});
+
+function normalizeServices(val) {
+  if (!Array.isArray(val)) return [];
+  return val.map((item) => Array.isArray(item) ? [item[0] || '', item[1] || ''] : [item?.title || '', item?.text || '']);
+}
+
 async function upload(file, folder) {
   const f = await prepareImage(file);
   if (f.size > MAX) throw new Error(`"${file.name}" juda katta (eng ko‘pi bilan 50 MB).`);
@@ -92,10 +113,152 @@ function Editor({ initial, onDone }) {
   );
 }
 
+function SiteSettingsEditor() {
+  const [s, setS] = useState(blankSettings);
+  const [langTab, setLangTab] = useState('uz');
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [err, setErr] = useState('');
+
+  const set = (k, v) => setS((o) => ({ ...o, [k]: v }));
+
+  useEffect(() => {
+    supabase.from('hero_settings').select('*').eq('id', 'main').maybeSingle().then(({ data, error }) => {
+      if (error) setErr(error.message);
+      else if (data) {
+        setS({
+          ...blankSettings(),
+          ...data,
+          services_uz: normalizeServices(data.services_uz),
+          services_ru: normalizeServices(data.services_ru),
+          services_en: normalizeServices(data.services_en),
+        });
+      }
+      setLoading(false);
+    });
+  }, []);
+
+  async function pickHeroMedia(files) {
+    if (!files?.length) return;
+    setErr(''); setBusy(true);
+    try {
+      const file = files[0];
+      setMsg(`Yuklanmoqda: ${file.name}`);
+      const folder = file.type.startsWith('video/') ? 'hero-videos' : 'hero';
+      const url = await upload(file, folder);
+      set('media_url', url);
+      if (file.type.startsWith('video/')) set('media_type', 'video');
+      else set('media_type', 'image');
+      setMsg('Fayl yuklandi. “Saqlash” tugmasini bosing.');
+    } catch (e) { setErr(e.message || 'Yuklab bo‘lmadi'); setMsg(''); }
+    setBusy(false);
+  }
+
+  const srvKey = `services_${langTab}`;
+  const services = s[srvKey] || [];
+  const updateService = (idx, pos, val) => set(srvKey, services.map((row, i) => (i === idx ? (pos === 0 ? [val, row[1]] : [row[0], val]) : row)));
+  const addService = () => set(srvKey, [...services, ['', '']]);
+  const removeService = (idx) => set(srvKey, services.filter((_, i) => i !== idx));
+
+  async function save(e) {
+    e.preventDefault(); setErr(''); setMsg(''); setBusy(true);
+    const payload = {
+      ...blankSettings(),
+      ...s,
+      id: 'main',
+      services_uz: normalizeServices(s.services_uz),
+      services_ru: normalizeServices(s.services_ru),
+      services_en: normalizeServices(s.services_en),
+    };
+    const { error } = await supabase.from('hero_settings').upsert(payload, { onConflict: 'id' });
+    setBusy(false);
+    if (error) setErr(error.message); else setMsg('Sayt sozlamalari saqlandi.');
+  }
+
+  if (loading) return <p className="status">Yuklanmoqda…</p>;
+
+  return (
+    <form className="editor" onSubmit={save}>
+      <div className="row">
+        <h2>Sayt sozlamalari (Hero, Xizmatlar, Aloqa)</h2>
+        <div className="langs">
+          {['uz', 'ru', 'en'].map((l) => (
+            <button type="button" key={l} aria-pressed={langTab === l} onClick={() => setLangTab(l)}>{l.toUpperCase()}</button>
+          ))}
+        </div>
+      </div>
+
+      <div className="fields">
+        <div className="wide box">
+          <b>Hero fon</b>
+          <label>Fon turi
+            <select value={s.media_type || 'image'} onChange={(e) => set('media_type', e.target.value)}>
+              <option value="image">Rasm</option>
+              <option value="video">Video</option>
+              <option value="animation">Animatsiya (CSS)</option>
+            </select>
+          </label>
+          <label>Media havolasi (URL)
+            <input value={s.media_url || ''} onChange={(e) => set('media_url', e.target.value.trim())} placeholder="https://…" />
+          </label>
+          <input type="file" accept="image/*,video/*" disabled={busy} onChange={(e) => pickHeroMedia([...e.target.files])} />
+          <label>Animatsiya CSS (background)
+            <input value={s.animation_css || ''} onChange={(e) => set('animation_css', e.target.value)} placeholder="radial-gradient(...)" />
+          </label>
+        </div>
+
+        <label className="wide">Hero kichik yozuv ({langTab.toUpperCase()})
+          <input value={s[`kicker_${langTab}`] || ''} onChange={(e) => set(`kicker_${langTab}`, e.target.value)} />
+        </label>
+        <label className="wide">Hero sarlavha ({langTab.toUpperCase()})
+          <input value={s[`title_${langTab}`] || ''} onChange={(e) => set(`title_${langTab}`, e.target.value)} />
+        </label>
+        <label className="wide">Hero tavsif ({langTab.toUpperCase()})
+          <textarea rows="3" value={s[`lead_${langTab}`] || ''} onChange={(e) => set(`lead_${langTab}`, e.target.value)} />
+        </label>
+        <label>Tugma matni ({langTab.toUpperCase()})
+          <input value={s[`cta_${langTab}`] || ''} onChange={(e) => set(`cta_${langTab}`, e.target.value)} />
+        </label>
+        <label>Iqtibos ({langTab.toUpperCase()})
+          <input value={s[`quote_${langTab}`] || ''} onChange={(e) => set(`quote_${langTab}`, e.target.value)} />
+        </label>
+
+        <div className="wide box">
+          <div className="row"><b>Xizmatlar ({langTab.toUpperCase()})</b><button type="button" className="btn ghost sm" onClick={addService}><Plus size={14} /> Xizmat qo‘shish</button></div>
+          {services.map(([title, text], i) => (
+            <div className="row" key={i}>
+              <input value={title} onChange={(e) => updateService(i, 0, e.target.value)} placeholder="Xizmat nomi" />
+              <input value={text} onChange={(e) => updateService(i, 1, e.target.value)} placeholder="Qisqa izoh" />
+              <button type="button" className="icon-btn" onClick={() => removeService(i)} aria-label="O‘chirish"><Trash2 size={15} /></button>
+            </div>
+          ))}
+        </div>
+
+        <label className="wide">Aloqa sarlavha ({langTab.toUpperCase()})
+          <input value={s[`contact_title_${langTab}`] || ''} onChange={(e) => set(`contact_title_${langTab}`, e.target.value)} />
+        </label>
+        <label className="wide">Aloqa matni ({langTab.toUpperCase()})
+          <textarea rows="2" value={s[`contact_text_${langTab}`] || ''} onChange={(e) => set(`contact_text_${langTab}`, e.target.value)} />
+        </label>
+
+        <label>Email<input value={s.contact_email || ''} onChange={(e) => set('contact_email', e.target.value.trim())} placeholder="hello@example.com" /></label>
+        <label>Telefon<input value={s.contact_phone || ''} onChange={(e) => set('contact_phone', e.target.value)} placeholder="+998 90 000 00 00" /></label>
+        <label>Telegram<input value={s.contact_telegram || ''} onChange={(e) => set('contact_telegram', e.target.value.trim())} placeholder="https://t.me/…" /></label>
+        <label>Instagram<input value={s.contact_instagram || ''} onChange={(e) => set('contact_instagram', e.target.value.trim())} placeholder="https://instagram.com/…" /></label>
+      </div>
+
+      {msg && <p className="note">{msg}</p>}{err && <p className="error">{err}</p>}
+      <button className="btn" disabled={busy}>{busy ? 'Kuting…' : 'Saqlash'}</button>
+    </form>
+  );
+}
+
 export default function AdminPage() {
   const [ready, setReady] = useState(false);
   const [session, setSession] = useState(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [tab, setTab] = useState('projects');
   const [projects, setProjects] = useState([]);
   const [editing, setEditing] = useState(null);
   const [confirmId, setConfirmId] = useState(null);
@@ -153,10 +316,14 @@ export default function AdminPage() {
     <div className="admin">
       <header className="admin-bar">
         <a href="/" className="back"><ArrowLeft size={16} /> Saytga qaytish</a>
-        <button className="btn ghost sm" onClick={() => supabase.auth.signOut()}><LogOut size={14} /> Chiqish</button>
+        <div className="row">
+          <button className={tab === 'projects' ? 'chip on' : 'chip'} onClick={() => { setTab('projects'); setEditing(null); }}>Loyihalar</button>
+          <button className={tab === 'settings' ? 'chip on' : 'chip'} onClick={() => { setTab('settings'); setEditing(null); }}>Sayt sozlamalari</button>
+          <button className="btn ghost sm" onClick={() => supabase.auth.signOut()}><LogOut size={14} /> Chiqish</button>
+        </div>
       </header>
       <main className="admin-main">
-        {editing ? <Editor initial={editing} onDone={(m) => { setEditing(null); if (m) setNote(m); load(); }} /> : (
+        {tab === 'settings' ? <SiteSettingsEditor /> : editing ? <Editor initial={editing} onDone={(m) => { setEditing(null); if (m) setNote(m); load(); }} /> : (
           <>
             <div className="row"><h1>Loyihalar ({projects.length})</h1><button className="btn" onClick={() => { setNote(''); setEditing(blank()); }}><Plus size={16} /> Yangi loyiha</button></div>
             {note && <p className="note">{note}</p>}{err && <p className="error">{err}</p>}
