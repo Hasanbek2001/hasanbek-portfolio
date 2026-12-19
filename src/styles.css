@@ -184,3 +184,14 @@ p, h1, h2, h3, h4, span, div {
   font-size: 14px;
   letter-spacing: 0.06em;
 }
+body.hero-only .section,
+body.hero-only .footer,
+body.hero-only .nav,
+body.hero-only .menu-btn {
+  display: none;
+}
+
+body.hero-only .hero {
+  min-height: calc(100vh - 70px);
+  align-content: center;
+}
