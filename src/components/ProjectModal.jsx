@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Media, Placeholder } from './Media';
 import { embedUrl, safeUrl } from '../lib/media';
 
 export default function ProjectModal({ project, t, onClose }) {
   const btn = useRef(null);
-  const dragRef = useRef({ active: false, startX: 0, startY: 0, originX: 0, originY: 0 });
+  const dragRef = useRef({ active: false, moved: false, startX: 0, startY: 0, originX: 0, originY: 0 });
 
   const [lightboxIndex, setLightboxIndex] = useState(null);
   const [zoom, setZoom] = useState(1);
@@ -103,6 +103,7 @@ export default function ProjectModal({ project, t, onClose }) {
     e.stopPropagation();
     dragRef.current = {
       active: true,
+      moved: false,
       startX: e.clientX,
       startY: e.clientY,
       originX: pan.x,
@@ -112,9 +113,12 @@ export default function ProjectModal({ project, t, onClose }) {
 
   const onPointerMoveStage = (e) => {
     if (!dragRef.current.active) return;
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
+    if (Math.hypot(dx, dy) > 5) dragRef.current.moved = true;
     setPan({
-      x: dragRef.current.originX + (e.clientX - dragRef.current.startX),
-      y: dragRef.current.originY + (e.clientY - dragRef.current.startY),
+      x: dragRef.current.originX + dx,
+      y: dragRef.current.originY + dy,
     });
   };
 
@@ -170,21 +174,6 @@ export default function ProjectModal({ project, t, onClose }) {
 
       {activeSlide && (
         <div className="lightbox-backdrop" onWheel={onWheelLightbox} onClick={(e) => { e.stopPropagation(); closeLightbox(); }}>
-          <div className="lightbox-toolbar" onClick={(e) => e.stopPropagation()}>
-            <button type="button" className="icon-btn lightbox-tool" onClick={() => setZoom((z) => Math.max(1, +(z - 0.5).toFixed(2)))} aria-label="Zoom out">
-              <ZoomOut size={18} />
-            </button>
-            <button type="button" className="lightbox-zoom-label" onClick={resetZoom}>
-              {Math.round(zoom * 100)}%
-            </button>
-            <button type="button" className="icon-btn lightbox-tool" onClick={() => setZoom((z) => Math.min(3, +(z + 0.5).toFixed(2)))} aria-label="Zoom in">
-              <ZoomIn size={18} />
-            </button>
-            <button type="button" className="icon-btn lightbox-tool" onClick={closeLightbox} aria-label={t.close}>
-              <X size={20} />
-            </button>
-          </div>
-
           {slides.length > 1 && (
             <button
               type="button"
@@ -198,7 +187,14 @@ export default function ProjectModal({ project, t, onClose }) {
 
           <div
             className={`lightbox-stage ${zoom > 1 ? 'is-zoomed' : ''}`}
-            onClick={(e) => { e.stopPropagation(); toggleZoom(); }}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (dragRef.current.moved) {
+                dragRef.current.moved = false;
+                return;
+              }
+              toggleZoom();
+            }}
             onPointerDown={onPointerDownStage}
             onPointerMove={onPointerMoveStage}
             onPointerUp={onPointerUpStage}
