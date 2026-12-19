@@ -30,6 +30,11 @@ export default function App() {
   const close = useCallback(() => setSelected(null), []);
 
   useEffect(() => {
+    document.body.classList.add('hero-only');
+    return () => document.body.classList.remove('hero-only');
+  }, []);
+
+  useEffect(() => {
     if (!supabase) { setProjects(SAMPLE); return; }
     supabase.from('projects').select('*').eq('published', true).order('created_at', { ascending: false })
       .then(({ data, error }) => { if (error) { setFailed(true); setProjects([]); } else setProjects(data.length ? data : SAMPLE); });
