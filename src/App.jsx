@@ -74,19 +74,34 @@ export default function App() {
       </header>
 
       <main id="top">
-        <section className="hero reveal">
+        <section className="hero hero-cover reveal">
+          {featured && (
+            <div className="hero-cover-media" aria-hidden="true">
+              <Cover project={featured} seed={0} />
+            </div>
+          )}
+
           <div className="hero-text">
             <p className="kicker">{t.kicker}</p>
             <h1>{t.heroTitle}</h1>
             <p className="lead">{t.heroText}</p>
             <a href="#projects" className="btn">{t.cta}</a>
           </div>
+
           {featured && (
-            <button className="hero-feature" onClick={() => setSelected(featured)} aria-label={featured.title}>
-              <Cover project={featured} seed={0} />
-              <span className="hero-caption">{featured.title}<small>{[t[featured.category], featured.location].filter(Boolean).join(' · ')}</small></span>
+            <button
+              type="button"
+              className="hero-open-btn"
+              onClick={() => setSelected(featured)}
+            >
+              {featured.title}
+              {[t[featured.category], featured.location].filter(Boolean).length
+                ? ` — ${[t[featured.category], featured.location].filter(Boolean).join(' · ')}`
+                : ''}
             </button>
           )}
+
+          {t.heroQuote && <p className="hero-quote">{t.heroQuote}</p>}
         </section>
 
         <section className="section reveal" id="projects">
