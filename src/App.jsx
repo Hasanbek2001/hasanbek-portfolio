@@ -40,6 +40,26 @@ export default function App() {
   const featured = list[0];
   const ids = ['projects', 'about', 'services', 'contact'];
 
+  useEffect(() => {
+    const els = document.querySelectorAll('.reveal');
+    if (!els.length) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('active');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: '0px 0px -40px 0px' }
+    );
+
+    els.forEach((el) => observer.observe(el));
+    return () => observer.disconnect();
+  }, [filter, projects, lang]);
+
   return (
     <>
       <header className="header">
@@ -54,7 +74,7 @@ export default function App() {
       </header>
 
       <main id="top">
-        <section className="hero">
+        <section className="hero reveal">
           <div className="hero-text">
             <p className="kicker">{t.kicker}</p>
             <h1>{t.heroTitle}</h1>
@@ -69,7 +89,7 @@ export default function App() {
           )}
         </section>
 
-        <section className="section" id="projects">
+        <section className="section reveal" id="projects">
           <div className="section-head">
             <h2>{t.projectsTitle}</h2>
             <p>{t.projectsText}</p>
@@ -81,7 +101,7 @@ export default function App() {
           {failed && <p className="status">{t.loadError}</p>}
           <div className="grid">
             {visible.map((p, i) => (
-              <button className="card" key={p.id} onClick={() => setSelected(p)}>
+              <button className="card reveal" key={p.id} onClick={() => setSelected(p)}>
                 <div className="card-img"><Cover project={p} seed={i} /></div>
                 <div className="card-meta">
                   <div><h3>{p.title}</h3><span>{[t[p.category], p.location, p.year].filter(Boolean).join(' · ')}</span></div>
@@ -93,19 +113,19 @@ export default function App() {
           {projects && !visible.length && !failed && <p className="status">{t.empty}</p>}
         </section>
 
-        <section className="section about" id="about">
+        <section className="section about reveal" id="about">
           <h2>{t.aboutTitle}</h2>
           <p className="lead">{t.aboutText}</p>
         </section>
 
-        <section className="section" id="services">
+        <section className="section reveal" id="services">
           <div className="section-head"><h2>{t.servicesTitle}</h2></div>
           <ul className="services">
             {t.services.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}
           </ul>
         </section>
 
-        <section className="section contact" id="contact">
+        <section className="section contact reveal" id="contact">
           <div><h2>{t.contactTitle}</h2><p className="lead">{t.contactText}</p></div>
           <div className="contact-links">
             <a href={`mailto:${SITE.email}`}><Mail size={18} />{SITE.email}</a>
