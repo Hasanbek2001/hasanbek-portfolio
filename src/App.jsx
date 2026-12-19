@@ -13,6 +13,51 @@ const SAMPLE = [
   { id: 's4', title: 'Garden Villa', category: 'Exterior', type: 'Villa', location: 'Tashkent', year: '2025', description: '' },
 ];
 
+const ABOUT_CONTENT = {
+  uz: {
+    title: 'Men haqimda',
+    text: 'Turar joy va tijorat obyektlari uchun interyer, eksteryer dizayn hamda 3D vizualizatsiya bilan shug‘ullanaman. Rejalashtirish, yorug‘lik, materiallar va ishchi chizmalar (rabochka)ni bir tizimda uyg‘unlashtirib, g‘oyani tayyor natijaga olib chiqaman.',
+    skills: [
+      '3ds Max',
+      'Corona Render',
+      'V-Ray',
+      'AutoCAD',
+      'Revit',
+      'Interyer va eksteryer',
+      'Ishchi chizmalar',
+    ],
+    cvLabel: 'CV yuklab olish',
+  },
+  ru: {
+    title: 'Обо мне',
+    text: 'Занимаюсь дизайном интерьеров, экстерьеров и 3D-визуализацией для жилых и коммерческих пространств. Объединяю планировки, свет, материалы и рабочую документацию в единую систему от концепции до реализации.',
+    skills: [
+      '3ds Max',
+      'Corona Render',
+      'V-Ray',
+      'AutoCAD',
+      'Revit',
+      'Интерьер и экстерьер',
+      'Рабочие чертежи',
+    ],
+    cvLabel: 'Скачать CV',
+  },
+  en: {
+    title: 'About',
+    text: 'I focus on interior design, exterior architecture, and 3D visualization for residential and commercial spaces. I bring space planning, lighting, materials, and working drawings together from concept to delivery.',
+    skills: [
+      '3ds Max',
+      'Corona Render',
+      'V-Ray',
+      'AutoCAD',
+      'Revit',
+      'Interior & Exterior',
+      'Working Drawings',
+    ],
+    cvLabel: 'Download CV',
+  },
+};
+
 function useLang() {
   const [lang, setLang] = useState(() => localStorage.getItem('lang') || 'uz');
   useEffect(() => { localStorage.setItem('lang', lang); document.documentElement.lang = lang; }, [lang]);
@@ -74,22 +119,22 @@ export default function App() {
   const featured = list[0];
   const ids = ['projects', 'about', 'services', 'contact'];
 
+  const aboutPreset = ABOUT_CONTENT[lang] || ABOUT_CONTENT.uz;
+
   const heroKicker = pickLang(heroCfg, 'kicker', lang, t.kicker);
   const heroTitle = pickLang(heroCfg, 'title', lang, t.heroTitle);
   const heroLead = pickLang(heroCfg, 'lead', lang, t.heroText);
   const heroCta = pickLang(heroCfg, 'cta', lang, t.cta);
   const heroQuote = pickLang(heroCfg, 'quote', lang, t.heroQuote || '');
 
-  const aboutTitle = pickLang(heroCfg, 'about_title', lang, t.aboutTitle);
-  const aboutText = pickLang(heroCfg, 'about_text', lang, t.aboutText);
+  const aboutTitle = pickLang(heroCfg, 'about_title', lang, aboutPreset.title || t.aboutTitle);
+  const aboutText = pickLang(heroCfg, 'about_text', lang, aboutPreset.text || t.aboutText);
+  const aboutSkills = Array.isArray(heroCfg?.[`about_skills_${lang}`]) && heroCfg[`about_skills_${lang}`].length
+    ? heroCfg[`about_skills_${lang}`]
+    : aboutPreset.skills;
   const aboutPhoto = heroCfg?.about_photo_url?.trim() || SITE.aboutPhoto || '';
   const cvUrl = heroCfg?.cv_url?.trim() || SITE.cvUrl || '/cv.pdf';
-  const cvLabel = pickLang(
-    heroCfg,
-    'cv_label',
-    lang,
-    t.downloadCv || (lang === 'ru' ? 'Скачать CV' : lang === 'en' ? 'Download CV' : 'CV yuklab olish')
-  );
+  const cvLabel = pickLang(heroCfg, 'cv_label', lang, aboutPreset.cvLabel || t.downloadCv);
 
   const services = useMemo(() => pickServices(heroCfg, lang, t.services), [heroCfg, lang, t.services]);
   const contactTitle = pickLang(heroCfg, 'contact_title', lang, t.contactTitle);
@@ -204,6 +249,13 @@ export default function App() {
           <div className="about-content">
             <h2>{aboutTitle}</h2>
             <p className="lead">{aboutText}</p>
+            {!!aboutSkills?.length && (
+              <div className="about-skills" aria-label="Skills">
+                {aboutSkills.map((skill) => (
+                  <span className="about-skill" key={skill}>{skill}</span>
+                ))}
+              </div>
+            )}
             {cvUrl && (
               <a href={cvUrl} download target="_blank" rel="noreferrer" className="btn about-cv-btn">
                 <Download size={16} aria-hidden="true" />
