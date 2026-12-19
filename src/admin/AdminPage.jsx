@@ -17,6 +17,11 @@ const blankSettings = () => ({
   lead_uz: '', lead_ru: '', lead_en: '',
   cta_uz: '', cta_ru: '', cta_en: '',
   quote_uz: '', quote_ru: '', quote_en: '',
+  about_title_uz: '', about_title_ru: '', about_title_en: '',
+  about_text_uz: '', about_text_ru: '', about_text_en: '',
+  about_photo_url: '',
+  cv_url: '',
+  cv_label_uz: '', cv_label_ru: '', cv_label_en: '',
   services_uz: [], services_ru: [], services_en: [],
   contact_title_uz: '', contact_title_ru: '', contact_title_en: '',
   contact_text_uz: '', contact_text_ru: '', contact_text_en: '',
@@ -28,14 +33,18 @@ function normalizeServices(val) {
   return val.map((item) => Array.isArray(item) ? [item[0] || '', item[1] || ''] : [item?.title || '', item?.text || '']);
 }
 
-async function upload(file, folder) {
-  const f = await prepareImage(file);
+async function uploadFile(file, folder, { isImage = true } = {}) {
+  const f = isImage ? await prepareImage(file) : file;
   if (f.size > MAX) throw new Error(`"${file.name}" juda katta (eng ko‘pi bilan 50 MB).`);
   const ext = (f.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '');
   const path = `${folder}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from('project-media').upload(path, f, { contentType: f.type, cacheControl: '31536000' });
+  const { error } = await supabase.storage.from('project-media').upload(path, f, { contentType: f.type || 'application/octet-stream', cacheControl: '31536000' });
   if (error) throw error;
   return supabase.storage.from('project-media').getPublicUrl(path).data.publicUrl;
+}
+
+async function upload(file, folder) {
+  return uploadFile(file, folder, { isImage: true });
 }
 
 function Editor({ initial, onDone }) {
@@ -155,6 +164,32 @@ function SiteSettingsEditor() {
     setBusy(false);
   }
 
+  async function pickAboutPhoto(files) {
+    if (!files?.length) return;
+    setErr(''); setBusy(true);
+    try {
+      const file = files[0];
+      setMsg(`Rasm yuklanmoqda: ${file.name}`);
+      const url = await uploadFile(file, 'about', { isImage: true });
+      set('about_photo_url', url);
+      setMsg('About rasmi yuklandi. “Saqlash” tugmasini bosing.');
+    } catch (e) { setErr(e.message || 'Rasmni yuklab bo‘lmadi'); setMsg(''); }
+    setBusy(false);
+  }
+
+  async function pickCvFile(files) {
+    if (!files?.length) return;
+    setErr(''); setBusy(true);
+    try {
+      const file = files[0];
+      setMsg(`CV yuklanmoqda: ${file.name}`);
+      const url = await uploadFile(file, 'cv', { isImage: false });
+      set('cv_url', url);
+      setMsg('CV fayli yuklandi. “Saqlash” tugmasini bosing.');
+    } catch (e) { setErr(e.message || 'CVni yuklab bo‘lmadi'); setMsg(''); }
+    setBusy(false);
+  }
+
   const srvKey = `services_${langTab}`;
   const services = s[srvKey] || [];
   const updateService = (idx, pos, val) => set(srvKey, services.map((row, i) => (i === idx ? (pos === 0 ? [val, row[1]] : [row[0], val]) : row)));
@@ -181,7 +216,7 @@ function SiteSettingsEditor() {
   return (
     <form className="editor" onSubmit={save}>
       <div className="row">
-        <h2>Sayt sozlamalari (Hero, Xizmatlar, Aloqa)</h2>
+        <h2>Sayt sozlamalari (Hero, About Me, Xizmatlar, Aloqa)</h2>
         <div className="langs">
           {['uz', 'ru', 'en'].map((l) => (
             <button type="button" key={l} aria-pressed={langTab === l} onClick={() => setLangTab(l)}>{l.toUpperCase()}</button>
@@ -223,6 +258,39 @@ function SiteSettingsEditor() {
         <label>Iqtibos ({langTab.toUpperCase()})
           <input value={s[`quote_${langTab}`] || ''} onChange={(e) => set(`quote_${langTab}`, e.target.value)} />
         </label>
+
+        <div className="wide box">
+          <b>About Me (Rasm va CV)</b>
+          <label>Sarlavha ({langTab.toUpperCase()})
+            <input value={s[`about_title_${langTab}`] || ''} onChange={(e) => set(`about_title_${langTab}`, e.target.value)} placeholder="Men haqimda" />
+          </label>
+          <label>Matn ({langTab.toUpperCase()})
+            <textarea rows="4" value={s[`about_text_${langTab}`] || ''} onChange={(e) => set(`about_text_${langTab}`, e.target.value)} />
+          </label>
+          <label>CV tugmasi matni ({langTab.toUpperCase()})
+            <input value={s[`cv_label_${langTab}`] || ''} onChange={(e) => set(`cv_label_${langTab}`, e.target.value)} placeholder="CV yuklab olish" />
+          </label>
+
+          <label>About rasm URL
+            <input value={s.about_photo_url || ''} onChange={(e) => set('about_photo_url', e.target.value.trim())} placeholder="https://…" />
+          </label>
+          {safeUrl(s.about_photo_url) && <div className="thumb"><Media url={s.about_photo_url} /></div>}
+          <input type="file" accept="image/*" disabled={busy} onChange={(e) => pickAboutPhoto([...e.target.files])} />
+          {s.about_photo_url && (
+            <button type="button" className="btn ghost sm" onClick={() => set('about_photo_url', '')}>Rasmni olib tashlash</button>
+          )}
+
+          <label>CV fayl URL (PDF)
+            <input value={s.cv_url || ''} onChange={(e) => set('cv_url', e.target.value.trim())} placeholder="/cv.pdf yoki https://…" />
+          </label>
+          <input type="file" accept=".pdf,application/pdf" disabled={busy} onChange={(e) => pickCvFile([...e.target.files])} />
+          {s.cv_url && (
+            <div className="row">
+              <a href={s.cv_url} target="_blank" rel="noreferrer">Joriy CVni ochish</a>
+              <button type="button" className="btn ghost sm" onClick={() => set('cv_url', '')}>CVni olib tashlash</button>
+            </div>
+          )}
+        </div>
 
         <div className="wide box">
           <div className="row"><b>Xizmatlar ({langTab.toUpperCase()})</b><button type="button" className="btn ghost sm" onClick={addService}><Plus size={14} /> Xizmat qo‘shish</button></div>
