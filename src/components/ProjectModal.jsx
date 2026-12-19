@@ -25,7 +25,26 @@ export default function ProjectModal({ project, t, onClose }) {
   const hasCover = safeUrl(project.cover_url);
   const hasAnim = safeUrl(project.animation_url);
   const hasVideo = safeUrl(project.video_url);
-  const hasHeroMedia = Boolean(embed || hasVideo || hasAnim);
+
+  const heroMedia = useMemo(() => {
+    if (hasCover) return { type: 'image', url: project.cover_url, alt: project.title, loop: false };
+    if (gallery.length > 0) return { type: 'image', url: gallery[0], alt: project.title, loop: false };
+    if (embed) return { type: 'embed', url: embed };
+    if (hasVideo) return { type: 'video', url: project.video_url };
+    if (hasAnim) return { type: 'anim', url: project.animation_url, alt: t.animation || project.title, loop: true };
+    return null;
+  }, [
+    hasCover,
+    gallery,
+    embed,
+    hasVideo,
+    hasAnim,
+    project.cover_url,
+    project.video_url,
+    project.animation_url,
+    project.title,
+    t.animation,
+  ]);
 
   const slides = useMemo(() => {
     const items = [];
@@ -165,38 +184,52 @@ export default function ProjectModal({ project, t, onClose }) {
 
   const meta = [t[project.category] || project.category, project.type, project.location, project.year].filter(Boolean).join(' · ');
   const activeSlide = lightboxIndex !== null ? slides[lightboxIndex] : null;
+  const heroIsImage = heroMedia?.type === 'image';
 
   return (
     <div className="backdrop" onClick={onClose}>
       <article className="modal" role="dialog" aria-modal="true" aria-label={project.title} onClick={(e) => e.stopPropagation()}>
         <button ref={btn} className="icon-btn modal-close" onClick={onClose} aria-label={t.close}><X size={18} /></button>
+
         <div className="modal-hero">
-          {embed ? (
-            <iframe src={embed} title={project.title} allow="fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
-          ) : hasVideo ? (
-            <Media url={project.video_url} />
-          ) : hasAnim ? (
-            <div className="lightbox-trigger" onClick={() => openLightboxByUrl(project.animation_url)} role="button" tabIndex={0}>
-              <Media url={project.animation_url} loop alt={t.animation} />
+          {heroMedia?.type === 'image' ? (
+            <div className="lightbox-trigger" onClick={() => openLightboxByUrl(heroMedia.url)} role="button" tabIndex={0}>
+              <Media url={heroMedia.url} alt={heroMedia.alt} />
             </div>
-          ) : hasCover ? (
-            <div className="lightbox-trigger" onClick={() => openLightboxByUrl(project.cover_url)} role="button" tabIndex={0}>
-              <Media url={project.cover_url} alt={project.title} />
+          ) : heroMedia?.type === 'embed' ? (
+            <iframe src={heroMedia.url} title={project.title} allow="fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
+          ) : heroMedia?.type === 'video' ? (
+            <Media url={heroMedia.url} />
+          ) : heroMedia?.type === 'anim' ? (
+            <div className="lightbox-trigger" onClick={() => openLightboxByUrl(heroMedia.url)} role="button" tabIndex={0}>
+              <Media url={heroMedia.url} loop alt={heroMedia.alt} />
             </div>
           ) : (
             <Placeholder />
           )}
         </div>
+
         <div className="modal-body">
           <p className="meta">{meta}</p>
           <h2>{project.title}</h2>
           {project.description && <p className="modal-text">{project.description}</p>}
-          {hasAnim && (embed || hasVideo) && (
+
+          {embed && (
+            <div className="modal-block">
+              <iframe src={embed} title={project.title} allow="fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
+            </div>
+          )}
+          {!embed && hasVideo && (
+            <div className="modal-block">
+              <Media url={project.video_url} />
+            </div>
+          )}
+          {hasAnim && (
             <div className="modal-block lightbox-trigger" onClick={() => openLightboxByUrl(project.animation_url)}>
               <Media url={project.animation_url} loop alt={t.animation} />
             </div>
           )}
-          {hasHeroMedia && hasCover && (
+          {!heroIsImage && hasCover && (
             <div className="modal-block lightbox-trigger" onClick={() => openLightboxByUrl(project.cover_url)}>
               <Media url={project.cover_url} alt={project.title} />
             </div>
