@@ -5,7 +5,16 @@ import { embedUrl, safeUrl } from '../lib/media';
 
 export default function ProjectModal({ project, t, onClose }) {
   const btn = useRef(null);
-  const dragRef = useRef({ active: false, moved: false, startX: 0, startY: 0, originX: 0, originY: 0 });
+  const stageRef = useRef(null);
+  const dragRef = useRef({
+    active: false,
+    moved: false,
+    pointerId: null,
+    startX: 0,
+    startY: 0,
+    originX: 0,
+    originY: 0,
+  });
 
   const [lightboxIndex, setLightboxIndex] = useState(null);
   const [zoom, setZoom] = useState(1);
@@ -49,12 +58,34 @@ export default function ProjectModal({ project, t, onClose }) {
     setLightboxIndex((i) => (i + delta + slides.length) % slides.length);
   };
 
-  const toggleZoom = () => {
-    setZoom((z) => {
-      const next = z > 1 ? 1 : 2;
-      if (next === 1) setPan({ x: 0, y: 0 });
-      return next;
-    });
+  const zoomAtPoint = (nextZoom, clientX, clientY) => {
+    const clamped = Math.min(3.5, Math.max(1, +nextZoom.toFixed(2)));
+    if (clamped === 1) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+
+    const rect = stageRef.current?.getBoundingClientRect();
+    if (!rect) {
+      setZoom(clamped);
+      return;
+    }
+
+    const cx = clientX - (rect.left + rect.width / 2);
+    const cy = clientY - (rect.top + rect.height / 2);
+    const ratio = clamped / zoom;
+
+    setPan((prev) => ({
+      x: cx - (cx - prev.x) * ratio,
+      y: cy - (cy - prev.y) * ratio,
+    }));
+    setZoom(clamped);
+  };
+
+  const toggleZoomAtClick = (e) => {
+    const targetZoom = zoom > 1 ? 1 : 2.2;
+    zoomAtPoint(targetZoom, e.clientX, e.clientY);
   };
 
   useEffect(() => {
@@ -70,7 +101,9 @@ export default function ProjectModal({ project, t, onClose }) {
       if (lightboxIndex === null) return;
       if (e.key === 'ArrowRight') stepSlide(1);
       if (e.key === 'ArrowLeft') stepSlide(-1);
-      if (e.key === '+' || e.key === '=') setZoom((z) => Math.min(3, +(z + 0.5).toFixed(2)));
+      if (e.key === '+' || e.key === '=') {
+        setZoom((z) => Math.min(3.5, +(z + 0.5).toFixed(2)));
+      }
       if (e.key === '-') {
         setZoom((z) => {
           const next = Math.max(1, +(z - 0.5).toFixed(2));
@@ -90,20 +123,19 @@ export default function ProjectModal({ project, t, onClose }) {
 
   const onWheelLightbox = (e) => {
     e.preventDefault();
-    setZoom((z) => {
-      const delta = e.deltaY < 0 ? 0.35 : -0.35;
-      const next = Math.min(3, Math.max(1, +(z + delta).toFixed(2)));
-      if (next === 1) setPan({ x: 0, y: 0 });
-      return next;
-    });
+    const delta = e.deltaY < 0 ? 0.4 : -0.4;
+    zoomAtPoint(zoom + delta, e.clientX, e.clientY);
   };
 
   const onPointerDownStage = (e) => {
-    if (zoom <= 1) return;
+    if (e.button !== 0 || zoom <= 1) return;
+    e.preventDefault();
     e.stopPropagation();
+    stageRef.current?.setPointerCapture?.(e.pointerId);
     dragRef.current = {
       active: true,
       moved: false,
+      pointerId: e.pointerId,
       startX: e.clientX,
       startY: e.clientY,
       originX: pan.x,
@@ -112,18 +144,22 @@ export default function ProjectModal({ project, t, onClose }) {
   };
 
   const onPointerMoveStage = (e) => {
-    if (!dragRef.current.active) return;
+    if (!dragRef.current.active || dragRef.current.pointerId !== e.pointerId) return;
     const dx = e.clientX - dragRef.current.startX;
     const dy = e.clientY - dragRef.current.startY;
-    if (Math.hypot(dx, dy) > 5) dragRef.current.moved = true;
+    if (Math.hypot(dx, dy) > 4) dragRef.current.moved = true;
     setPan({
       x: dragRef.current.originX + dx,
       y: dragRef.current.originY + dy,
     });
   };
 
-  const onPointerUpStage = () => {
+  const finishDrag = (e) => {
+    if (dragRef.current.pointerId === e?.pointerId) {
+      stageRef.current?.releasePointerCapture?.(e.pointerId);
+    }
     dragRef.current.active = false;
+    dragRef.current.pointerId = null;
   };
 
   const meta = [t[project.category] || project.category, project.type, project.location, project.year].filter(Boolean).join(' · ');
@@ -173,7 +209,17 @@ export default function ProjectModal({ project, t, onClose }) {
       </article>
 
       {activeSlide && (
-        <div className="lightbox-backdrop" onWheel={onWheelLightbox} onClick={(e) => { e.stopPropagation(); closeLightbox(); }}>
+        <div
+          className="lightbox-backdrop"
+          onWheel={onWheelLightbox}
+          onAuxClick={(e) => {
+            if (e.button === 1) e.preventDefault();
+          }}
+          onClick={(e) => {
+            e.stopPropagation();
+            closeLightbox();
+          }}
+        >
           {slides.length > 1 && (
             <button
               type="button"
@@ -186,6 +232,7 @@ export default function ProjectModal({ project, t, onClose }) {
           )}
 
           <div
+            ref={stageRef}
             className={`lightbox-stage ${zoom > 1 ? 'is-zoomed' : ''}`}
             onClick={(e) => {
               e.stopPropagation();
@@ -193,12 +240,13 @@ export default function ProjectModal({ project, t, onClose }) {
                 dragRef.current.moved = false;
                 return;
               }
-              toggleZoom();
+              toggleZoomAtClick(e);
             }}
             onPointerDown={onPointerDownStage}
             onPointerMove={onPointerMoveStage}
-            onPointerUp={onPointerUpStage}
-            onPointerCancel={onPointerUpStage}
+            onPointerUp={finishDrag}
+            onPointerCancel={finishDrag}
+            onDragStart={(e) => e.preventDefault()}
           >
             <div
               className="lightbox-transform"
