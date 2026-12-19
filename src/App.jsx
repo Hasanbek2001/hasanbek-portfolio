@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowUpRight, Instagram, Mail, Menu, Phone, Send, X } from 'lucide-react';
+import { ArrowUpRight, Download, Instagram, Mail, Menu, Phone, Send, X } from 'lucide-react';
 import { supabase } from './lib/supabase';
 import { LANGS, T } from './i18n';
 import { SITE } from './config';
@@ -79,6 +79,17 @@ export default function App() {
   const heroLead = pickLang(heroCfg, 'lead', lang, t.heroText);
   const heroCta = pickLang(heroCfg, 'cta', lang, t.cta);
   const heroQuote = pickLang(heroCfg, 'quote', lang, t.heroQuote || '');
+
+  const aboutTitle = pickLang(heroCfg, 'about_title', lang, t.aboutTitle);
+  const aboutText = pickLang(heroCfg, 'about_text', lang, t.aboutText);
+  const aboutPhoto = heroCfg?.about_photo_url?.trim() || SITE.aboutPhoto || '';
+  const cvUrl = heroCfg?.cv_url?.trim() || SITE.cvUrl || '/cv.pdf';
+  const cvLabel = pickLang(
+    heroCfg,
+    'cv_label',
+    lang,
+    t.downloadCv || (lang === 'ru' ? 'Скачать CV' : lang === 'en' ? 'Download CV' : 'CV yuklab olish')
+  );
 
   const services = useMemo(() => pickServices(heroCfg, lang, t.services), [heroCfg, lang, t.services]);
   const contactTitle = pickLang(heroCfg, 'contact_title', lang, t.contactTitle);
@@ -182,9 +193,24 @@ export default function App() {
           {projects && !visible.length && !failed && <p className="status">{t.empty}</p>}
         </section>
 
-        <section className="section about reveal" id="about">
-          <h2>{t.aboutTitle}</h2>
-          <p className="lead">{t.aboutText}</p>
+        <section className="section about about-split reveal" id="about">
+          <div className="about-media">
+            {aboutPhoto ? (
+              <img src={aboutPhoto} alt={SITE.name} className="about-photo" />
+            ) : (
+              <div className="about-photo placeholder" aria-hidden="true" />
+            )}
+          </div>
+          <div className="about-content">
+            <h2>{aboutTitle}</h2>
+            <p className="lead">{aboutText}</p>
+            {cvUrl && (
+              <a href={cvUrl} download target="_blank" rel="noreferrer" className="btn about-cv-btn">
+                <Download size={16} aria-hidden="true" />
+                {cvLabel}
+              </a>
+            )}
+          </div>
         </section>
 
         <section className="section reveal" id="services">
@@ -195,18 +221,16 @@ export default function App() {
         </section>
 
         <section className="section contact reveal" id="contact">
-          <div><h2>{contactTitle}</h2><p className="lead">{contactText}</p></div>
-          <div className="contact-links">
-            <a href={`mailto:${contactEmail}`}><Mail size={18} />{contactEmail}</a>
-            <a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}><Phone size={18} />{contactPhone}</a>
-            <a href={contactTelegram} target="_blank" rel="noreferrer"><Send size={18} />Telegram</a>
-            <a href={contactInstagram} target="_blank" rel="noreferrer"><Instagram size={18} />Instagram</a>
-          </div>
-        </section>
-      </main>
+       <div><h2>{contactTitle}</h2><p className="lead">{contactText}</p></div>
+       <div className="contact-links">
+         <a href={`mailto:${contactEmail}`}><Mail size={18} />{contactEmail}</a>
+         <a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}><Phone size={18} />{contactPhone}</a>
+         <a href={contactTelegram} target="_blank" rel="noreferrer"><Send size={18} />Telegram</a>
+         <a href={contactInstagram} target="_blank" rel="noreferrer"><Instagram size={18} />Instagram</a>
+       </div>
+     </section>
+   </main>
 
-      <footer className="footer"><span>© {new Date().getFullYear()} {SITE.name}. {t.rights}.</span><a href="#top">{t.top}</a></footer>
-      {selected && <ProjectModal project={selected} t={t} onClose={close} />}
-    </>
-  );
-}
+   <footer className="footer"><span>© {new Date().getFullYear()} {SITE.name}. {t.rights}.</span><a href="#top">{t.top}</a></footer>
+   {selected && <ProjectModal project={selected} t={t} onClose={close} />}
+ </>
