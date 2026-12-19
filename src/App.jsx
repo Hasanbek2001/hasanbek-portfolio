@@ -234,3 +234,5 @@ export default function App() {
    <footer className="footer"><span>© {new Date().getFullYear()} {SITE.name}. {t.rights}.</span><a href="#top">{t.top}</a></footer>
    {selected && <ProjectModal project={selected} t={t} onClose={close} />}
  </>
+  );
+}}
