@@ -21,7 +21,20 @@ function useLang() {
 
 function pickLang(obj, field, lang, fallback) {
   const val = obj?.[`${field}_${lang}`];
-  return (val && val.trim()) || fallback;
+  return (typeof val === 'string' && val.trim()) || fallback;
+}
+
+function pickServices(heroCfg, lang, fallback) {
+  const raw = heroCfg?.[`services_${lang}`];
+  if (!Array.isArray(raw) || !raw.length) return fallback;
+  const cleaned = raw
+    .map((item) =>
+      Array.isArray(item)
+        ? [String(item[0] || '').trim(), String(item[1] || '').trim()]
+        : [String(item?.title || '').trim(), String(item?.text || '').trim()]
+    )
+    .filter(([title, text]) => title || text);
+  return cleaned.length ? cleaned : fallback;
 }
 
 export default function App() {
@@ -66,6 +79,14 @@ export default function App() {
   const heroLead = pickLang(heroCfg, 'lead', lang, t.heroText);
   const heroCta = pickLang(heroCfg, 'cta', lang, t.cta);
   const heroQuote = pickLang(heroCfg, 'quote', lang, t.heroQuote || '');
+
+  const services = useMemo(() => pickServices(heroCfg, lang, t.services), [heroCfg, lang, t.services]);
+  const contactTitle = pickLang(heroCfg, 'contact_title', lang, t.contactTitle);
+  const contactText = pickLang(heroCfg, 'contact_text', lang, t.contactText);
+  const contactEmail = heroCfg?.contact_email?.trim() || SITE.email;
+  const contactPhone = heroCfg?.contact_phone?.trim() || SITE.phone;
+  const contactTelegram = heroCfg?.contact_telegram?.trim() || SITE.telegram;
+  const contactInstagram = heroCfg?.contact_instagram?.trim() || SITE.instagram;
 
   useEffect(() => {
     const els = document.querySelectorAll('.reveal');
@@ -169,17 +190,17 @@ export default function App() {
         <section className="section reveal" id="services">
           <div className="section-head"><h2>{t.servicesTitle}</h2></div>
           <ul className="services">
-            {t.services.map(([title, text]) => <li key={title}><h3>{title}</h3><p>{text}</p></li>)}
+            {services.map(([title, text], i) => <li key={`${title}-${i}`}><h3>{title}</h3><p>{text}</p></li>)}
           </ul>
         </section>
 
         <section className="section contact reveal" id="contact">
-          <div><h2>{t.contactTitle}</h2><p className="lead">{t.contactText}</p></div>
+          <div><h2>{contactTitle}</h2><p className="lead">{contactText}</p></div>
           <div className="contact-links">
-            <a href={`mailto:${SITE.email}`}><Mail size={18} />{SITE.email}</a>
-            <a href={`tel:${SITE.phone.replace(/[^+\d]/g, '')}`}><Phone size={18} />{SITE.phone}</a>
-            <a href={SITE.telegram} target="_blank" rel="noreferrer"><Send size={18} />Telegram</a>
-            <a href={SITE.instagram} target="_blank" rel="noreferrer"><Instagram size={18} />Instagram</a>
+            <a href={`mailto:${contactEmail}`}><Mail size={18} />{contactEmail}</a>
+            <a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}><Phone size={18} />{contactPhone}</a>
+            <a href={contactTelegram} target="_blank" rel="noreferrer"><Send size={18} />Telegram</a>
+            <a href={contactInstagram} target="_blank" rel="noreferrer"><Instagram size={18} />Instagram</a>
           </div>
         </section>
       </main>
