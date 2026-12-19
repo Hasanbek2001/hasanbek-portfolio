@@ -221,18 +221,18 @@ export default function App() {
         </section>
 
         <section className="section contact reveal" id="contact">
-       <div><h2>{contactTitle}</h2><p className="lead">{contactText}</p></div>
-       <div className="contact-links">
-         <a href={`mailto:${contactEmail}`}><Mail size={18} />{contactEmail}</a>
-         <a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}><Phone size={18} />{contactPhone}</a>
-         <a href={contactTelegram} target="_blank" rel="noreferrer"><Send size={18} />Telegram</a>
-         <a href={contactInstagram} target="_blank" rel="noreferrer"><Instagram size={18} />Instagram</a>
-       </div>
-     </section>
-   </main>
+          <div><h2>{contactTitle}</h2><p className="lead">{contactText}</p></div>
+          <div className="contact-links">
+            <a href={`mailto:${contactEmail}`}><Mail size={18} />{contactEmail}</a>
+            <a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}><Phone size={18} />{contactPhone}</a>
+            <a href={contactTelegram} target="_blank" rel="noreferrer"><Send size={18} />Telegram</a>
+            <a href={contactInstagram} target="_blank" rel="noreferrer"><Instagram size={18} />Instagram</a>
+          </div>
+        </section>
+      </main>
 
-   <footer className="footer"><span>© {new Date().getFullYear()} {SITE.name}. {t.rights}.</span><a href="#top">{t.top}</a></footer>
-   {selected && <ProjectModal project={selected} t={t} onClose={close} />}
- </>
+      <footer className="footer"><span>© {new Date().getFullYear()} {SITE.name}. {t.rights}.</span><a href="#top">{t.top}</a></footer>
+      {selected && <ProjectModal project={selected} t={t} onClose={close} />}
+    </>
   );
-}}
+}
