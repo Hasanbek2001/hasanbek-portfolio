@@ -21,10 +21,11 @@ export default function ProjectModal({ project, t, onClose }) {
   const [pan, setPan] = useState({ x: 0, y: 0 });
 
   const embed = embedUrl(project.video_url);
-  const gallery = useMemo(() => (project.gallery_urls || []).filter(Boolean), [project.gallery_urls]);
+  const gallery = useMemo(() => (project.gallery_urls || []).filter(safeUrl), [project.gallery_urls]);
   const hasCover = safeUrl(project.cover_url);
   const hasAnim = safeUrl(project.animation_url);
   const hasVideo = safeUrl(project.video_url);
+  const hasHeroMedia = Boolean(embed || hasVideo || hasAnim);
 
   const slides = useMemo(() => {
     const items = [];
@@ -174,6 +175,10 @@ export default function ProjectModal({ project, t, onClose }) {
             <iframe src={embed} title={project.title} allow="fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
           ) : hasVideo ? (
             <Media url={project.video_url} />
+          ) : hasAnim ? (
+            <div className="lightbox-trigger" onClick={() => openLightboxByUrl(project.animation_url)} role="button" tabIndex={0}>
+              <Media url={project.animation_url} loop alt={t.animation} />
+            </div>
           ) : hasCover ? (
             <div className="lightbox-trigger" onClick={() => openLightboxByUrl(project.cover_url)} role="button" tabIndex={0}>
               <Media url={project.cover_url} alt={project.title} />
@@ -186,12 +191,12 @@ export default function ProjectModal({ project, t, onClose }) {
           <p className="meta">{meta}</p>
           <h2>{project.title}</h2>
           {project.description && <p className="modal-text">{project.description}</p>}
-          {hasAnim && (
+          {hasAnim && (embed || hasVideo) && (
             <div className="modal-block lightbox-trigger" onClick={() => openLightboxByUrl(project.animation_url)}>
               <Media url={project.animation_url} loop alt={t.animation} />
             </div>
           )}
-          {(hasVideo || embed) && hasCover && (
+          {hasHeroMedia && hasCover && (
             <div className="modal-block lightbox-trigger" onClick={() => openLightboxByUrl(project.cover_url)}>
               <Media url={project.cover_url} alt={project.title} />
             </div>
