@@ -19,10 +19,16 @@ function useLang() {
   return [lang, setLang];
 }
 
+function pickLang(obj, field, lang, fallback) {
+  const val = obj?.[`${field}_${lang}`];
+  return (val && val.trim()) || fallback;
+}
+
 export default function App() {
   const [lang, setLang] = useLang();
   const t = T[lang];
   const [projects, setProjects] = useState(null);
+  const [heroCfg, setHeroCfg] = useState(null);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState('all');
   const [selected, setSelected] = useState(null);
@@ -31,14 +37,35 @@ export default function App() {
 
   useEffect(() => {
     if (!supabase) { setProjects(SAMPLE); return; }
-    supabase.from('projects').select('*').eq('published', true).order('created_at', { ascending: false })
-      .then(({ data, error }) => { if (error) { setFailed(true); setProjects([]); } else setProjects(data.length ? data : SAMPLE); });
+
+    supabase
+      .from('projects')
+      .select('*')
+      .eq('published', true)
+      .order('created_at', { ascending: false })
+      .then(({ data, error }) => {
+        if (error) { setFailed(true); setProjects([]); }
+        else setProjects(data.length ? data : SAMPLE);
+      });
+
+    supabase
+      .from('hero_settings')
+      .select('*')
+      .eq('id', 'main')
+      .maybeSingle()
+      .then(({ data }) => { if (data) setHeroCfg(data); });
   }, []);
 
   const list = projects || [];
   const visible = useMemo(() => (filter === 'all' ? list : list.filter((p) => p.category === filter)), [list, filter]);
   const featured = list[0];
   const ids = ['projects', 'about', 'services', 'contact'];
+
+  const heroKicker = pickLang(heroCfg, 'kicker', lang, t.kicker);
+  const heroTitle = pickLang(heroCfg, 'title', lang, t.heroTitle);
+  const heroLead = pickLang(heroCfg, 'lead', lang, t.heroText);
+  const heroCta = pickLang(heroCfg, 'cta', lang, t.cta);
+  const heroQuote = pickLang(heroCfg, 'quote', lang, t.heroQuote || '');
 
   useEffect(() => {
     const els = document.querySelectorAll('.reveal');
@@ -60,6 +87,9 @@ export default function App() {
     return () => observer.disconnect();
   }, [filter, projects, lang]);
 
+  const mediaType = heroCfg?.media_type || 'image';
+  const mediaUrl = heroCfg?.media_url?.trim() || '';
+
   return (
     <>
       <header className="header">
@@ -75,33 +105,36 @@ export default function App() {
 
       <main id="top">
         <section className="hero hero-cover reveal">
-          {featured && (
-            <div className="hero-cover-media" aria-hidden="true">
+          <div className="hero-cover-media" aria-hidden="true">
+            {mediaType === 'animation' ? (
+              <div
+                className="hero-cover-anim"
+                style={heroCfg?.animation_css ? { background: heroCfg.animation_css } : undefined}
+              />
+            ) : mediaType === 'video' && mediaUrl ? (
+              <video
+                className="hero-cover-video"
+                src={mediaUrl}
+                autoPlay
+                muted
+                loop
+                playsInline
+              />
+            ) : mediaUrl ? (
+              <img className="hero-cover-image" src={mediaUrl} alt="" />
+            ) : featured ? (
               <Cover project={featured} seed={0} />
-            </div>
-          )}
-
-          <div className="hero-text">
-            <p className="kicker">{t.kicker}</p>
-            <h1>{t.heroTitle}</h1>
-            <p className="lead">{t.heroText}</p>
-            <a href="#projects" className="btn">{t.cta}</a>
+            ) : null}
           </div>
 
-          {featured && (
-            <button
-              type="button"
-              className="hero-open-btn"
-              onClick={() => setSelected(featured)}
-            >
-              {featured.title}
-              {[t[featured.category], featured.location].filter(Boolean).length
-                ? ` — ${[t[featured.category], featured.location].filter(Boolean).join(' · ')}`
-                : ''}
-            </button>
-          )}
+          <div className="hero-text">
+            <p className="kicker">{heroKicker}</p>
+            <h1>{heroTitle}</h1>
+            <p className="lead">{heroLead}</p>
+            <a href="#projects" className="btn">{heroCta}</a>
+          </div>
 
-          {t.heroQuote && <p className="hero-quote">{t.heroQuote}</p>}
+          {heroQuote && <p className="hero-quote">{heroQuote}</p>}
         </section>
 
         <section className="section reveal" id="projects">
