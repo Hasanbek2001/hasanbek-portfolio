@@ -70,3 +70,29 @@ input:not([type=file]):not([type=checkbox]),select,textarea{width:100%;padding:1
 .hero{grid-template-columns:1fr}.hero-feature{aspect-ratio:4/3}.grid{grid-template-columns:1fr}.services li{grid-template-columns:1fr;gap:8px}.about .lead{margin-left:0}
 .fields{grid-template-columns:1fr}.plist li{flex-wrap:wrap}.count{margin-left:0;width:100%}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.card-img img{transition:none}}
+/* Barcha shriftlarni bir xil Montserrat qilish */
+* {
+  font-family: 'Montserrat', sans-serif !important;
+}
+
+/* Telefonda sahifa kesilib va chetga chiqib ketmasligi uchun */
+html, body {
+  max-width: 100%;
+  overflow-x: hidden;
+  margin: 0;
+  padding: 0;
+}
+
+/* Rasmlar ekran kengligidan oshib ketmasligi uchun */
+img {
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* Uzun probelsiz yozuvlar ekranni yorib chiqmasligi uchun */
+p, h1, h2, h3, h4, span, div {
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+  word-break: break-word;
+}
