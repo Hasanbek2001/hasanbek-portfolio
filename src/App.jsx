@@ -217,15 +217,23 @@ export default function App() {
           </div>
           {failed && <p className="status">{t.loadError}</p>}
           <div className="grid">
-            {visible.map((p, i) => (
-              <button className="card reveal" key={p.id} onClick={() => setSelected(p)}>
-                <div className="card-img"><Cover project={p} seed={i} /></div>
-                <div className="card-meta">
-                  <div><h3>{p.title}</h3><span>{[t[p.category], p.location, p.year].filter(Boolean).join(' · ')}</span></div>
-                  <ArrowUpRight size={22} aria-hidden="true" />
-                </div>
-              </button>
-            ))}
+            {visible.map((p, i) => {
+              const title = pickLang(p, 'title', lang, p.title);
+              const location = pickLang(p, 'location', lang, p.location);
+
+              return (
+                <button className="card reveal" key={p.id} onClick={() => setSelected(p)}>
+                  <div className="card-img"><Cover project={p} seed={i} /></div>
+                  <div className="card-meta">
+                    <div>
+                      <h3>{title}</h3>
+                      <span>{[t[p.category], location, p.year].filter(Boolean).join(' · ')}</span>
+                    </div>
+                    <ArrowUpRight size={22} aria-hidden="true" />
+                  </div>
+                </button>
+              );
+            })}
           </div>
           {projects && !visible.length && !failed && <p className="status">{t.empty}</p>}
         </section>
@@ -276,7 +284,7 @@ export default function App() {
       </main>
 
       <footer className="footer"><span>© {new Date().getFullYear()} {SITE.name}. {t.rights}.</span><a href="#top">{t.top}</a></footer>
-      {selected && <ProjectModal project={selected} t={t} onClose={close} />}
+      {selected && <ProjectModal project={selected} lang={lang} t={t} onClose={close} />}
     </>
   );
 }
