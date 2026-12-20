@@ -180,4 +180,103 @@ export default function App() {
                 className="hero-cover-anim"
                 style={heroCfg?.animation_css ? { background: heroCfg.animation_css } : undefined}
               />
-            ) : mediaType === 'video' &&
+            ) : mediaType === 'video' && mediaUrl ? (
+              <video
+                className="hero-cover-video"
+                src={mediaUrl}
+                autoPlay
+                muted
+                loop
+                playsInline
+              />
+            ) : mediaUrl ? (
+              <img className="hero-cover-image" src={mediaUrl} alt="" />
+            ) : featured ? (
+              <Cover project={featured} seed={0} />
+            ) : null}
+          </div>
+
+          <div className="hero-text">
+            <p className="kicker">{heroKicker}</p>
+            <h1>{heroTitle}</h1>
+            <p className="lead">{heroLead}</p>
+            <a href="#projects" className="btn">{heroCta}</a>
+          </div>
+
+          {heroQuote && <p className="hero-quote">{heroQuote}</p>}
+        </section>
+
+        <section className="section reveal" id="projects">
+          <div className="section-head">
+            <h2>{t.projectsTitle}</h2>
+            <p>{t.projectsText}</p>
+          </div>
+          <div className="filters">
+            {['all', 'Interior', 'Exterior'].map((f) => <button key={f} className="chip" aria-pressed={filter === f} onClick={() => setFilter(f)}>{f === 'all' ? t.all : t[f]}</button>)}
+            <span className="count">{t.count(visible.length)}</span>
+          </div>
+          {failed && <p className="status">{t.loadError}</p>}
+          <div className="grid">
+            {visible.map((p, i) => (
+              <button className="card reveal" key={p.id} onClick={() => setSelected(p)}>
+                <div className="card-img"><Cover project={p} seed={i} /></div>
+                <div className="card-meta">
+                  <div><h3>{p.title}</h3><span>{[t[p.category], p.location, p.year].filter(Boolean).join(' · ')}</span></div>
+                  <ArrowUpRight size={22} aria-hidden="true" />
+                </div>
+              </button>
+            ))}
+          </div>
+          {projects && !visible.length && !failed && <p className="status">{t.empty}</p>}
+        </section>
+
+        <section className="section about about-split reveal" id="about">
+          <div className="about-media">
+            {aboutPhoto ? (
+              <img src={aboutPhoto} alt={SITE.name} className="about-photo" />
+            ) : (
+              <div className="about-photo placeholder" aria-hidden="true" />
+            )}
+          </div>
+          <div className="about-content">
+            <h2>{aboutTitle}</h2>
+            <p className="lead">{aboutText}</p>
+            {!!aboutSkills?.length && (
+              <div className="about-skills" aria-label="Skills">
+                {aboutSkills.map((skill) => (
+                  <span className="about-skill" key={skill}>{skill}</span>
+                ))}
+              </div>
+            )}
+            {cvUrl && (
+              <a href={cvUrl} download target="_blank" rel="noreferrer" className="btn about-cv-btn">
+                <Download size={16} aria-hidden="true" />
+                {cvLabel}
+              </a>
+            )}
+          </div>
+        </section>
+
+        <section className="section reveal" id="services">
+          <div className="section-head"><h2>{t.servicesTitle}</h2></div>
+          <ul className="services">
+            {services.map(([title, text], i) => <li key={`${title}-${i}`}><h3>{title}</h3><p>{text}</p></li>)}
+          </ul>
+        </section>
+
+        <section className="section contact reveal" id="contact">
+          <div><h2>{contactTitle}</h2><p className="lead">{contactText}</p></div>
+          <div className="contact-links">
+            <a href={`mailto:${contactEmail}`}><Mail size={18} />{contactEmail}</a>
+            <a href={`tel:${contactPhone.replace(/[^+\d]/g, '')}`}><Phone size={18} />{contactPhone}</a>
+            <a href={contactTelegram} target="_blank" rel="noreferrer"><Send size={18} />Telegram</a>
+            <a href={contactInstagram} target="_blank" rel="noreferrer"><Instagram size={18} />Instagram</a>
+          </div>
+        </section>
+      </main>
+
+      <footer className="footer"><span>© {new Date().getFullYear()} {SITE.name}. {t.rights}.</span><a href="#top">{t.top}</a></footer>
+      {selected && <ProjectModal project={selected} t={t} onClose={close} />}
+    </>
+  );
+}
