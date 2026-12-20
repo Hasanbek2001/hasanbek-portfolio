@@ -164,4 +164,20 @@ export default function App() {
       <header className="header">
         <a href="#top" className="brand">{SITE.name}</a>
         <nav className={menu ? 'nav open' : 'nav'} aria-label="Main">
-          {ids.map((id, i) =>
+          {ids.map((id, i) => <a key={id} href={`#${id}`} onClick={() => setMenu(false)}>{t.nav[i]}</a>)}
+          <div className="langs" role="group" aria-label="Language">
+            {LANGS.map((l) => <button key={l} aria-pressed={lang === l} onClick={() => setLang(l)}>{l.toUpperCase()}</button>)}
+          </div>
+        </nav>
+        <button className="icon-btn menu-btn" onClick={() => setMenu(!menu)} aria-label="Menu">{menu ? <X size={20} /> : <Menu size={20} />}</button>
+      </header>
+
+      <main id="top">
+        <section className="hero hero-cover reveal">
+          <div className="hero-cover-media" aria-hidden="true">
+            {mediaType === 'animation' ? (
+              <div
+                className="hero-cover-anim"
+                style={heroCfg?.animation_css ? { background: heroCfg.animation_css } : undefined}
+              />
+            ) : mediaType === 'video' &&
