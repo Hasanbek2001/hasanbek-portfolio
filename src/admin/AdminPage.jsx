@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ChevronLeft, ChevronRight, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronLeft, ChevronRight, LogOut, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { Media, Placeholder } from '../components/Media';
 import { prepareImage, safeUrl } from '../lib/media';
@@ -333,6 +333,7 @@ export default function AdminPage() {
   const [login, setLogin] = useState({ email: '', password: '' });
   const [err, setErr] = useState('');
   const [note, setNote] = useState('');
+  const [reordering, setReordering] = useState(false);
 
   useEffect(() => {
     document.title = 'Admin';
@@ -343,7 +344,11 @@ export default function AdminPage() {
   }, []);
 
   const load = useCallback(async () => {
-    const { data, error } = await supabase.from('projects').select('*').order('created_at', { ascending: false });
+    const { data, error } = await supabase
+      .from('projects')
+      .select('*')
+      .order('sort_order', { ascending: true })
+      .order('created_at', { ascending: false });
     if (error) setErr(error.message); else setProjects(data || []);
   }, []);
 
@@ -365,6 +370,35 @@ export default function AdminPage() {
   async function toggle(p) {
     const { error } = await supabase.from('projects').update({ published: !p.published }).eq('id', p.id);
     if (error) setErr(error.message); else load();
+  }
+
+  async function moveProject(index, direction) {
+    const target = index + direction;
+    if (target < 0 || target >= projects.length || reordering) return;
+
+    setErr('');
+    setNote('');
+    setReordering(true);
+
+    const next = [...projects];
+    [next[index], next[target]] = [next[target], next[index]];
+    const updated = next.map((item, idx) => ({ ...item, sort_order: idx + 1 }));
+    setProjects(updated);
+
+    const results = await Promise.all(
+      updated.map((item) =>
+        supabase.from('projects').update({ sort_order: item.sort_order }).eq('id', item.id)
+      )
+    );
+
+    setReordering(false);
+    const failed = results.find((r) => r.error);
+    if (failed) {
+      setErr(failed.error.message);
+      load();
+    } else {
+      setNote('Loyihalar tartibi saqlandi.');
+    }
   }
 
   if (!ready) return <p className="status">…</p>;
@@ -396,10 +430,12 @@ export default function AdminPage() {
             <div className="row"><h1>Loyihalar ({projects.length})</h1><button className="btn" onClick={() => { setNote(''); setEditing(blank()); }}><Plus size={16} /> Yangi loyiha</button></div>
             {note && <p className="note">{note}</p>}{err && <p className="error">{err}</p>}
             <ul className="plist">
-              {projects.map((p) => (
+              {projects.map((p, i) => (
                 <li key={p.id}>
                   <div className="p-thumb">{safeUrl(p.cover_url) ? <Media url={p.cover_url} /> : <Placeholder />}</div>
-                  <div className="p-info"><b>{p.title}</b><small>{p.category === 'Interior' ? 'Interyer' : 'Eksteryer'} · {p.year || '—'}</small></div>
+                  <div className="p-info"><b>{i + 1}. {p.title}</b><small>{p.category === 'Interior' ? 'Interyer' : 'Eksteryer'} · {p.year || '—'}</small></div>
+                  <button type="button" className="icon-btn" disabled={i === 0 || reordering} onClick={() => moveProject(i, -1)} aria-label="Yuqoriga"><ArrowUp size={16} /></button>
+                  <button type="button" className="icon-btn" disabled={i === projects.length - 1 || reordering} onClick={() => moveProject(i, 1)} aria-label="Pastga"><ArrowDown size={16} /></button>
                   <button className={p.published ? 'chip on' : 'chip'} onClick={() => toggle(p)}>{p.published ? 'Nashr etilgan' : 'Qoralama'}</button>
                   <button className="icon-btn" onClick={() => { setNote(''); setEditing({ ...blank(), ...p, gallery_urls: p.gallery_urls || [] }); }} aria-label="Tahrirlash"><Pencil size={16} /></button>
                   {confirmId === p.id
