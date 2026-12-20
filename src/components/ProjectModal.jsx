@@ -3,7 +3,12 @@ import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { Media, Placeholder } from './Media';
 import { embedUrl, safeUrl } from '../lib/media';
 
-export default function ProjectModal({ project, t, onClose }) {
+function pickLang(obj, field, lang, fallback = '') {
+  const val = obj?.[`${field}_${lang}`];
+  return (typeof val === 'string' && val.trim()) || fallback || '';
+}
+
+export default function ProjectModal({ project, lang = 'uz', t, onClose }) {
   const btn = useRef(null);
   const stageRef = useRef(null);
   const dragRef = useRef({
@@ -20,6 +25,11 @@ export default function ProjectModal({ project, t, onClose }) {
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
 
+  const title = pickLang(project, 'title', lang, project.title);
+  const type = pickLang(project, 'type', lang, project.type);
+  const location = pickLang(project, 'location', lang, project.location);
+  const description = pickLang(project, 'description', lang, project.description);
+
   const embed = embedUrl(project.video_url);
   const gallery = useMemo(() => (project.gallery_urls || []).filter(safeUrl), [project.gallery_urls]);
   const hasCover = safeUrl(project.cover_url);
@@ -27,11 +37,11 @@ export default function ProjectModal({ project, t, onClose }) {
   const hasVideo = safeUrl(project.video_url);
 
   const heroMedia = useMemo(() => {
-    if (hasCover) return { type: 'image', url: project.cover_url, alt: project.title, loop: false };
-    if (gallery.length > 0) return { type: 'image', url: gallery[0], alt: project.title, loop: false };
+    if (hasCover) return { type: 'image', url: project.cover_url, alt: title, loop: false };
+    if (gallery.length > 0) return { type: 'image', url: gallery[0], alt: title, loop: false };
     if (embed) return { type: 'embed', url: embed };
     if (hasVideo) return { type: 'video', url: project.video_url };
-    if (hasAnim) return { type: 'anim', url: project.animation_url, alt: t.animation || project.title, loop: true };
+    if (hasAnim) return { type: 'anim', url: project.animation_url, alt: t.animation || title, loop: true };
     return null;
   }, [
     hasCover,
@@ -42,17 +52,17 @@ export default function ProjectModal({ project, t, onClose }) {
     project.cover_url,
     project.video_url,
     project.animation_url,
-    project.title,
+    title,
     t.animation,
   ]);
 
   const slides = useMemo(() => {
     const items = [];
-    if (hasCover) items.push({ url: project.cover_url, alt: project.title, loop: false });
-    if (hasAnim) items.push({ url: project.animation_url, alt: t.animation || project.title, loop: true });
-    gallery.forEach((u, i) => items.push({ url: u, alt: `${project.title} ${i + 1}`, loop: false }));
+    if (hasCover) items.push({ url: project.cover_url, alt: title, loop: false });
+    if (hasAnim) items.push({ url: project.animation_url, alt: t.animation || title, loop: true });
+    gallery.forEach((u, i) => items.push({ url: u, alt: `${title} ${i + 1}`, loop: false }));
     return items;
-  }, [hasCover, hasAnim, gallery, project.cover_url, project.animation_url, project.title, t.animation]);
+  }, [hasCover, hasAnim, gallery, project.cover_url, project.animation_url, title, t.animation]);
 
   const resetZoom = () => {
     setZoom(1);
@@ -182,13 +192,13 @@ export default function ProjectModal({ project, t, onClose }) {
     dragRef.current.pointerId = null;
   };
 
-  const meta = [t[project.category] || project.category, project.type, project.location, project.year].filter(Boolean).join(' · ');
+  const meta = [t[project.category] || project.category, type, location, project.year].filter(Boolean).join(' · ');
   const activeSlide = lightboxIndex !== null ? slides[lightboxIndex] : null;
   const heroIsImage = heroMedia?.type === 'image';
 
   return (
     <div className="backdrop" onClick={onClose}>
-      <article className="modal" role="dialog" aria-modal="true" aria-label={project.title} onClick={(e) => e.stopPropagation()}>
+      <article className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}>
         <button ref={btn} className="icon-btn modal-close" onClick={onClose} aria-label={t.close}><X size={18} /></button>
 
         <div className="modal-hero">
@@ -197,7 +207,7 @@ export default function ProjectModal({ project, t, onClose }) {
               <Media url={heroMedia.url} alt={heroMedia.alt} />
             </div>
           ) : heroMedia?.type === 'embed' ? (
-            <iframe src={heroMedia.url} title={project.title} allow="fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
+            <iframe src={heroMedia.url} title={title} allow="fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
           ) : heroMedia?.type === 'video' ? (
             <Media url={heroMedia.url} />
           ) : heroMedia?.type === 'anim' ? (
@@ -211,12 +221,12 @@ export default function ProjectModal({ project, t, onClose }) {
 
         <div className="modal-body">
           <p className="meta">{meta}</p>
-          <h2>{project.title}</h2>
-          {project.description && <p className="modal-text">{project.description}</p>}
+          <h2>{title}</h2>
+          {description && <p className="modal-text">{description}</p>}
 
           {embed && (
             <div className="modal-block">
-              <iframe src={embed} title={project.title} allow="fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
+              <iframe src={embed} title={title} allow="fullscreen; picture-in-picture" allowFullScreen loading="lazy" />
             </div>
           )}
           {!embed && hasVideo && (
@@ -231,14 +241,14 @@ export default function ProjectModal({ project, t, onClose }) {
           )}
           {!heroIsImage && hasCover && (
             <div className="modal-block lightbox-trigger" onClick={() => openLightboxByUrl(project.cover_url)}>
-              <Media url={project.cover_url} alt={project.title} />
+              <Media url={project.cover_url} alt={title} />
             </div>
           )}
           {gallery.length > 0 && (
             <div className="modal-gallery">
               {gallery.map((u, i) => (
                 <div key={u + i} className="lightbox-trigger" onClick={() => openLightboxByUrl(u)}>
-                  <Media url={u} alt={`${project.title} ${i + 1}`} />
+                  <Media url={u} alt={`${title} ${i + 1}`} />
                 </div>
               ))}
             </div>
