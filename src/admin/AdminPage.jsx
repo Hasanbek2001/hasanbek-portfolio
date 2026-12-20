@@ -5,7 +5,25 @@ import { Media, Placeholder } from '../components/Media';
 import { prepareImage, safeUrl } from '../lib/media';
 
 const MAX = 50 * 1024 * 1024;
-const blank = () => ({ title: '', category: 'Interior', type: '', location: '', year: String(new Date().getFullYear()), description: '', cover_url: '', gallery_urls: [], video_url: '', animation_url: '', published: false });
+const LANGS = ['uz', 'ru', 'en'];
+
+const blank = () => ({
+  title: '',
+  title_uz: '', title_ru: '', title_en: '',
+  category: 'Interior',
+  type: '',
+  type_uz: '', type_ru: '', type_en: '',
+  location: '',
+  location_uz: '', location_ru: '', location_en: '',
+  year: String(new Date().getFullYear()),
+  description: '',
+  description_uz: '', description_ru: '', description_en: '',
+  cover_url: '',
+  gallery_urls: [],
+  video_url: '',
+  animation_url: '',
+  published: false,
+});
 
 const blankSettings = () => ({
   id: 'main',
@@ -33,6 +51,31 @@ function normalizeServices(val) {
   return val.map((item) => Array.isArray(item) ? [item[0] || '', item[1] || ''] : [item?.title || '', item?.text || '']);
 }
 
+function cleanText(val) {
+  const s = typeof val === 'string' ? val.trim() : '';
+  return s || null;
+}
+
+function normalizeProjectForEditor(project) {
+  const base = blank();
+  const merged = { ...base, ...(project || {}), gallery_urls: Array.isArray(project?.gallery_urls) ? project.gallery_urls : [] };
+  return {
+    ...merged,
+    title_uz: merged.title_uz ?? merged.title ?? '',
+    title_ru: merged.title_ru ?? '',
+    title_en: merged.title_en ?? '',
+    type_uz: merged.type_uz ?? merged.type ?? '',
+    type_ru: merged.type_ru ?? '',
+    type_en: merged.type_en ?? '',
+    location_uz: merged.location_uz ?? merged.location ?? '',
+    location_ru: merged.location_ru ?? '',
+    location_en: merged.location_en ?? '',
+    description_uz: merged.description_uz ?? merged.description ?? '',
+    description_ru: merged.description_ru ?? '',
+    description_en: merged.description_en ?? '',
+  };
+}
+
 async function uploadFile(file, folder, { isImage = true } = {}) {
   const f = isImage ? await prepareImage(file) : file;
   if (f.size > MAX) throw new Error(`"${file.name}" juda katta (eng ko‘pi bilan 50 MB).`);
@@ -48,7 +91,8 @@ async function upload(file, folder) {
 }
 
 function Editor({ initial, onDone }) {
-  const [f, setF] = useState(initial);
+  const [f, setF] = useState(() => normalizeProjectForEditor(initial));
+  const [langTab, setLangTab] = useState('uz');
   const [msg, setMsg] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
@@ -65,23 +109,107 @@ function Editor({ initial, onDone }) {
   const move = (i, d) => setF((o) => { const g = [...o.gallery_urls]; const j = i + d; if (j < 0 || j >= g.length) return o; [g[i], g[j]] = [g[j], g[i]]; return { ...o, gallery_urls: g }; });
 
   async function save(e) {
-    e.preventDefault(); setErr(''); setBusy(true);
-    const { id, created_at, updated_at, ...payload } = f;
+    e.preventDefault();
+    setErr('');
+
+    const titleUz = cleanText(f.title_uz);
+    const titleRu = cleanText(f.title_ru);
+    const titleEn = cleanText(f.title_en);
+    const primaryTitle = titleUz || titleRu || titleEn || cleanText(f.title);
+
+    if (!primaryTitle) {
+      setLangTab('uz');
+      setErr('Kamida bitta tilda (masalan, UZ) loyiha nomini kiriting.');
+      return;
+    }
+
+    setBusy(true);
+    const { id, created_at, updated_at, ...raw } = f;
+    const typeUz = cleanText(raw.type_uz);
+    const typeRu = cleanText(raw.type_ru);
+    const typeEn = cleanText(raw.type_en);
+    const locUz = cleanText(raw.location_uz);
+    const locRu = cleanText(raw.location_ru);
+    const locEn = cleanText(raw.location_en);
+    const descUz = cleanText(raw.description_uz);
+    const descRu = cleanText(raw.description_ru);
+    const descEn = cleanText(raw.description_en);
+
+    const payload = {
+      ...raw,
+      title_uz: titleUz,
+      title_ru: titleRu,
+      title_en: titleEn,
+      type_uz: typeUz,
+      type_ru: typeRu,
+      type_en: typeEn,
+      location_uz: locUz,
+      location_ru: locRu,
+      location_en: locEn,
+      description_uz: descUz,
+      description_ru: descRu,
+      description_en: descEn,
+      title: primaryTitle,
+      type: typeUz || typeRu || typeEn || '',
+      location: locUz || locRu || locEn || '',
+      description: descUz || descRu || descEn || '',
+      year: cleanText(raw.year) || '',
+      cover_url: cleanText(raw.cover_url) || '',
+      video_url: cleanText(raw.video_url) || '',
+      animation_url: cleanText(raw.animation_url) || '',
+    };
+
     const res = id ? await supabase.from('projects').update(payload).eq('id', id) : await supabase.from('projects').insert(payload);
     setBusy(false);
     if (res.error) setErr(res.error.message); else onDone('Loyiha saqlandi.');
   }
 
+  const tag = langTab.toUpperCase();
+
   return (
-    <form className="editor" onSubmit={save}>
-      <div className="row"><h2>{f.id ? 'Loyihani tahrirlash' : 'Yangi loyiha'}</h2><button type="button" className="btn ghost" onClick={() => onDone()}>Bekor qilish</button></div>
+    <form className="editor" noValidate onSubmit={save}>
+      <div className="row">
+        <h2>{f.id ? 'Loyihani tahrirlash' : 'Yangi loyiha'}</h2>
+        <div className="row">
+          <div className="langs" role="tablist" aria-label="Loyiha tili">
+            {LANGS.map((l) => (
+              <button type="button" role="tab" aria-selected={langTab === l} aria-pressed={langTab === l} key={l} onClick={() => setLangTab(l)}>
+                {l.toUpperCase()}
+              </button>
+            ))}
+          </div>
+          <button type="button" className="btn ghost" onClick={() => onDone()}>Bekor qilish</button>
+        </div>
+      </div>
+
       <div className="fields">
-        <label className="wide">Loyiha nomi *<input required value={f.title} onChange={(e) => set('title', e.target.value)} /></label>
-        <label>Turi<select value={f.category} onChange={(e) => set('category', e.target.value)}><option value="Interior">Interyer</option><option value="Exterior">Eksteryer</option></select></label>
-        <label>Obyekt turi<input value={f.type || ''} onChange={(e) => set('type', e.target.value)} placeholder="Kvartira, villa, ofis…" /></label>
-        <label>Joylashuvi<input value={f.location || ''} onChange={(e) => set('location', e.target.value)} placeholder="Toshkent" /></label>
-        <label>Yil<input value={f.year || ''} onChange={(e) => set('year', e.target.value)} /></label>
-        <label className="wide">Loyiha haqida ma’lumot<textarea rows="6" value={f.description || ''} onChange={(e) => set('description', e.target.value)} /></label>
+        <label className="wide">
+          Loyiha nomi ({tag}) {langTab === 'uz' && '*'}
+          <input value={f[`title_${langTab}`] || ''} onChange={(e) => set(`title_${langTab}`, e.target.value)} placeholder={langTab === 'ru' ? 'Название проекта' : langTab === 'en' ? 'Project title' : 'Loyiha nomi'} />
+        </label>
+        <label>
+          Turi
+          <select value={f.category} onChange={(e) => set('category', e.target.value)}>
+            <option value="Interior">Interyer</option>
+            <option value="Exterior">Eksteryer</option>
+          </select>
+        </label>
+        <label>
+          Obyekt turi ({tag})
+          <input value={f[`type_${langTab}`] || ''} onChange={(e) => set(`type_${langTab}`, e.target.value)} placeholder={langTab === 'ru' ? 'Квартира, вилла…' : langTab === 'en' ? 'Apartment, villa…' : 'Kvartira, villa, ofis…'} />
+        </label>
+        <label>
+          Joylashuvi ({tag})
+          <input value={f[`location_${langTab}`] || ''} onChange={(e) => set(`location_${langTab}`, e.target.value)} placeholder={langTab === 'ru' ? 'Ташкент' : langTab === 'en' ? 'Tashkent' : 'Toshkent'} />
+        </label>
+        <label>
+          Yil
+          <input value={f.year || ''} onChange={(e) => set('year', e.target.value)} />
+        </label>
+        <label className="wide">
+          Loyiha haqida ma’lumot ({tag})
+          <textarea rows="6" value={f[`description_${langTab}`] || ''} onChange={(e) => set(`description_${langTab}`, e.target.value)} />
+        </label>
 
         <div className="wide box"><b>Asosiy rasm (cover)</b>
           {safeUrl(f.cover_url) && <div className="thumb"><Media url={f.cover_url} /></div>}
@@ -218,7 +346,7 @@ function SiteSettingsEditor() {
       <div className="row">
         <h2>Sayt sozlamalari (Hero, About Me, Xizmatlar, Aloqa)</h2>
         <div className="langs">
-          {['uz', 'ru', 'en'].map((l) => (
+          {LANGS.map((l) => (
             <button type="button" key={l} aria-pressed={langTab === l} onClick={() => setLangTab(l)}>{l.toUpperCase()}</button>
           ))}
         </div>
@@ -433,11 +561,11 @@ export default function AdminPage() {
               {projects.map((p, i) => (
                 <li key={p.id}>
                   <div className="p-thumb">{safeUrl(p.cover_url) ? <Media url={p.cover_url} /> : <Placeholder />}</div>
-                  <div className="p-info"><b>{i + 1}. {p.title}</b><small>{p.category === 'Interior' ? 'Interyer' : 'Eksteryer'} · {p.year || '—'}</small></div>
+                  <div className="p-info"><b>{i + 1}. {p.title_uz || p.title || p.title_en || p.title_ru}</b><small>{p.category === 'Interior' ? 'Interyer' : 'Eksteryer'} · {p.year || '—'}</small></div>
                   <button type="button" className="icon-btn" disabled={i === 0 || reordering} onClick={() => moveProject(i, -1)} aria-label="Yuqoriga"><ArrowUp size={16} /></button>
                   <button type="button" className="icon-btn" disabled={i === projects.length - 1 || reordering} onClick={() => moveProject(i, 1)} aria-label="Pastga"><ArrowDown size={16} /></button>
                   <button className={p.published ? 'chip on' : 'chip'} onClick={() => toggle(p)}>{p.published ? 'Nashr etilgan' : 'Qoralama'}</button>
-                  <button className="icon-btn" onClick={() => { setNote(''); setEditing({ ...blank(), ...p, gallery_urls: p.gallery_urls || [] }); }} aria-label="Tahrirlash"><Pencil size={16} /></button>
+                  <button className="icon-btn" onClick={() => { setNote(''); setEditing(normalizeProjectForEditor(p)); }} aria-label="Tahrirlash"><Pencil size={16} /></button>
                   {confirmId === p.id
                     ? <button className="btn danger sm" onClick={() => remove(p.id)}>Ha, o‘chirish</button>
                     : <button className="icon-btn" onClick={() => setConfirmId(p.id)} aria-label="O‘chirish"><Trash2 size={16} /></button>}
